@@ -1,0 +1,43 @@
+{
+ "repo": "corner-bakery (invented)",
+ "start_here": ["api/models.py", "api/main.py", "api/orders.py", "api/db.py", "api/menu.py"],
+ "nodes": [
+  {"id": "api/main.py", "folder": "api", "language": "python", "loc": 74, "external": ["fastapi"], "imported_by": 0, "explanation": "Starts the web server and connects each address, such as /orders, to the code that handles it. Everything the shop's website asks for comes in through here.", "hash": "sample01"},
+  {"id": "api/orders.py", "folder": "api", "language": "python", "loc": 212, "external": ["datetime"], "imported_by": 2, "explanation": "Takes an order, checks that the bakery can make it in time, and saves it. The website and the nightly report both depend on it for what was sold.", "hash": "sample02"},
+  {"id": "api/menu.py", "folder": "api", "language": "python", "loc": 96, "external": [], "imported_by": 2, "explanation": "Lists what is for sale today and hides anything that has run out. Orders are checked against it, so nobody can buy a loaf that is gone.", "hash": "sample03"},
+  {"id": "api/pricing.py", "folder": "api", "language": "python", "loc": 58, "external": ["decimal"], "imported_by": 1, "explanation": "Works out what an order costs, including the discount on yesterday's bread. It is kept apart so prices can change without touching how orders are saved.", "hash": "sample04"},
+  {"id": "api/models.py", "folder": "api", "language": "python", "loc": 121, "external": ["dataclasses"], "imported_by": 5, "explanation": "Describes the shapes the project talks about: a product, an order, a customer. Almost every other file imports it, so a change here is felt everywhere.", "hash": "sample05"},
+  {"id": "api/db.py", "folder": "api", "language": "python", "loc": 143, "external": ["sqlite3"], "imported_by": 3, "explanation": "Opens the database and holds every query that reads or writes it. The other files ask it for data so that none of them has to know SQL.", "hash": "sample06"},
+  {"id": "api/email.py", "folder": "api", "language": "python", "loc": 47, "external": ["smtplib"], "imported_by": 1, "explanation": "Sends the customer a message when an order is confirmed. Orders call it last, so a mail problem never loses an order.", "hash": "sample07"},
+  {"id": "jobs/nightly_report.py", "folder": "jobs", "language": "python", "loc": 88, "external": ["csv"], "imported_by": 0, "explanation": "Runs once a night and writes a spreadsheet of what sold and what was thrown away. The baker reads it in the morning to decide how much dough to make.", "hash": "sample08"},
+  {"id": "web/src/index.tsx", "folder": "web/src", "language": "javascript", "loc": 18, "external": ["react", "react-dom"], "imported_by": 0, "explanation": "Puts the website on the page. The browser runs it first, and it hands over to the main app.", "hash": "sample09"},
+  {"id": "web/src/App.tsx", "folder": "web/src", "language": "javascript", "loc": 84, "external": ["react"], "imported_by": 1, "explanation": "Decides which screen the customer sees, the menu or the basket. It keeps the basket, so both screens agree on what is in it.", "hash": "sample10"},
+  {"id": "web/src/Menu.tsx", "folder": "web/src", "language": "javascript", "loc": 132, "external": ["react"], "imported_by": 1, "explanation": "Shows today's breads and cakes with a button to add each one. It is the screen every customer lands on.", "hash": "sample11"},
+  {"id": "web/src/Basket.tsx", "folder": "web/src", "language": "javascript", "loc": 167, "external": ["react"], "imported_by": 1, "explanation": "Shows what the customer picked, lets them choose a pickup time, and places the order. The sale happens here, so mistakes in it cost money.", "hash": "sample12"},
+  {"id": "web/src/api.ts", "folder": "web/src", "language": "javascript", "loc": 61, "external": [], "imported_by": 2, "explanation": "Makes every request from the website to the server. The screens use it so that only one file has to know the server's addresses.", "hash": "sample13"},
+  {"id": "web/src/format.ts", "folder": "web/src", "language": "javascript", "loc": 26, "external": [], "imported_by": 2, "explanation": "Turns raw numbers and dates into text such as a price or a pickup time. Both screens share it so they always show them the same way.", "hash": "sample14"}
+ ],
+ "edges": [
+  {"from": "api/main.py", "to": "api/orders.py"},
+  {"from": "api/main.py", "to": "api/menu.py"},
+  {"from": "api/main.py", "to": "api/db.py"},
+  {"from": "api/main.py", "to": "api/models.py"},
+  {"from": "api/orders.py", "to": "api/menu.py"},
+  {"from": "api/orders.py", "to": "api/pricing.py"},
+  {"from": "api/orders.py", "to": "api/models.py"},
+  {"from": "api/orders.py", "to": "api/db.py"},
+  {"from": "api/orders.py", "to": "api/email.py"},
+  {"from": "api/menu.py", "to": "api/models.py"},
+  {"from": "api/menu.py", "to": "api/db.py"},
+  {"from": "api/pricing.py", "to": "api/models.py"},
+  {"from": "jobs/nightly_report.py", "to": "api/orders.py"},
+  {"from": "jobs/nightly_report.py", "to": "api/models.py"},
+  {"from": "web/src/index.tsx", "to": "web/src/App.tsx"},
+  {"from": "web/src/App.tsx", "to": "web/src/Menu.tsx"},
+  {"from": "web/src/App.tsx", "to": "web/src/Basket.tsx"},
+  {"from": "web/src/Menu.tsx", "to": "web/src/api.ts"},
+  {"from": "web/src/Menu.tsx", "to": "web/src/format.ts"},
+  {"from": "web/src/Basket.tsx", "to": "web/src/api.ts"},
+  {"from": "web/src/Basket.tsx", "to": "web/src/format.ts"}
+ ]
+}

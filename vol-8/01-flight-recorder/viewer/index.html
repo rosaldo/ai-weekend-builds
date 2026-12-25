@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight recorder</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #10181d; color: #e6e2d6; font: 15px/1.5 ui-sans-serif, system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 16px 20px; }
+  h1 { font-size: 17px; margin: 0; }
+  h2 { font-size: 14px; margin: 0 0 8px; color: #a3b0b3; font-weight: 500; }
+  label.file { padding: 7px 12px; border: 1px solid #a3b0b3; border-radius: 4px; cursor: pointer; }
+  label.file input { position: absolute; opacity: 0; width: 1px; }
+  :focus-visible, label.file:focus-within { outline: 2px solid #ffb84d; outline-offset: 2px; }
+  #tape { padding: 0 20px 14px; border-bottom: 1px solid #34434b; }
+  #line { display: block; width: 100%; height: 90px; }
+  #ticks { display: flex; height: 40px; }
+  #ticks button { flex: 1; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+  #ticks button::before { content: ""; display: block; width: 4px; max-width: 80%; height: 20px; margin: 0 auto;
+                          background: #7fa8b8; }
+  #ticks .prompt::before { background: #e6e2d6; height: 32px; }
+  #ticks .stop::before { background: #8fbf7f; height: 32px; }
+  #ticks .failed::before { background: #ff7a5c; height: 32px; }
+  #ticks .now { background: #2b3a42; }
+  #scrub { width: 100%; margin: 4px 0 0; accent-color: #ffb84d; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
+  #step { padding: 20px; }
+  aside { padding: 20px; border-left: 1px solid #34434b; }
+  pre { margin: 0 0 20px; padding: 12px; background: #1a252b; border-radius: 4px; white-space: pre-wrap;
+        overflow-wrap: anywhere; font: 13px/1.55 ui-monospace, Menlo, monospace; }
+  .title { font-size: 20px; margin: 0 0 2px; }
+  .facts { margin: 0 0 18px; color: #a3b0b3; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 3px 0; overflow-wrap: anywhere; color: #a3b0b3; }
+  li.past { color: #e6e2d6; }
+  li.now { color: #ffb84d; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } aside { border-left: 0; border-top: 1px solid #34434b; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Flight recorder</h1>
+  <label class="file">Open a .jsonl recording<input id="file" type="file" accept=".jsonl"></label>
+  <span id="status" role="status">Pick a file from recorder/sessions, or drop one on this page.</span>
+</header>
+<section id="tape" hidden>
+  <h2 id="contextLabel"></h2>
+  <svg id="line" preserveAspectRatio="none" viewBox="0 0 1000 90" aria-hidden="true"></svg>
+  <div id="ticks"></div>
+  <input id="scrub" type="range" min="0" value="0" aria-label="Step in the recording">
+</section>
+<main id="main" hidden>
+  <section id="step" aria-live="polite"></section>
+  <aside><h2>Files touched</h2><ul id="files"></ul></aside>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let steps = [];
+let current = 0;
+
+// The recorder writes a line before and a line after each tool call. The call id
+// joins them, so one tool call is one step with a start and an end.
+function toSteps(rows) {
+  const list = [], open = new Map();
+  for (const row of rows) {
+    if (row.event === "PreToolUse") {
+      const step = { kind: "tool", tool: row.tool, did: row.input, files: row.files || [],
+                     start: row.ts, context: row.context, agent: row.agent };
+      list.push(step);
+      if (row.call) open.set(row.call, step);
+    } else if (row.event === "PostToolUse" || row.event === "PostToolUseFailure") {
+      let step = open.get(row.call);
+      if (!step) {      // an agent that only reports after the call still gets a step
+        step = { kind: "tool", tool: row.tool, did: row.input, files: row.files || [], start: row.ts, agent: row.agent };
+        list.push(step);
+      }
+      open.delete(row.call);
+      Object.assign(step, { end: row.ts, saw: row.result, size: row.result_size,
+                            failed: row.ok === false, context: row.context ?? step.context });
+    } else if (row.event === "UserPromptSubmit") {
+      list.push({ kind: "prompt", did: row.input, files: [], start: row.ts, context: row.context });
+    } else if (row.event === "Stop") {
+      list.push({ kind: "stop", saw: row.result, files: [], start: row.ts, context: row.context });
+    }
+  }
+  return list;
+}
+
+function load(text, name) {
+  const rows = [];
+  let bad = 0;
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    try { rows.push(JSON.parse(line)); } catch { bad += 1; }
+  }
+  const found = toSteps(rows);
+  if (!found.length) { $("status").textContent = `${name} has no events I can read.`; return; }
+  steps = found;
+  const failed = steps.filter((s) => s.failed).length;
+  $("status").textContent = `${name}: ${steps.length} steps, ${failed} failed` +
+    (bad ? `, ${bad} unreadable lines skipped` : "");
+  $("tape").hidden = $("main").hidden = false;
+  $("scrub").max = steps.length - 1;
+  drawTicks();
+  drawLine();
+  show(0);
+}
+
+function label(step) {
+  if (step.kind === "prompt") return "You asked";
+  if (step.kind === "stop") return "The agent stopped";
+  return step.tool;
+}
+
+function drawTicks() {
+  $("ticks").replaceChildren(...steps.map((step, i) => {
+    const tick = document.createElement("button");
+    tick.type = "button";
+    tick.tabIndex = -1;     // the slider below does the same job from the keyboard
+    tick.className = step.failed ? "failed" : step.kind;
+    tick.title = `${i + 1}. ${label(step)}${step.failed ? ", failed" : ""}`;
+    tick.setAttribute("aria-label", tick.title);
+    tick.onclick = () => show(i);
+    return tick;
+  }));
+}
+
+const X = (i) => (i + 0.5) / steps.length * 1000;
+
+function svg(tag, attributes) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  return node;
+}
+
+function drawLine() {
+  const known = steps.map((s, i) => [i, s.context]).filter(([, c]) => Number.isFinite(c));
+  const top = Math.max(1, ...known.map(([, c]) => c));
+  const points = known.map(([i, c]) => `${X(i)},${84 - c / top * 76}`).join(" ");
+  $("line").replaceChildren(
+    svg("polyline", { points, fill: "none", stroke: "#ffb84d", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }),
+    svg("line", { id: "cursor", y1: 0, y2: 90, stroke: "#e6e2d6", "stroke-width": 1, "vector-effect": "non-scaling-stroke" }));
+}
+
+function text(tag, content, className) {
+  const node = document.createElement(tag);
+  node.textContent = content;
+  if (className) node.className = className;
+  return node;
+}
+
+function show(i) {
+  current = Math.max(0, Math.min(steps.length - 1, i));
+  const step = steps[current];
+  $("scrub").value = current;
+  $("scrub").setAttribute("aria-valuetext", `Step ${current + 1}, ${label(step)}`);
+  [...$("ticks").children].forEach((tick, n) => tick.classList.toggle("now", n === current));
+  $("cursor").setAttribute("x1", X(current));
+  $("cursor").setAttribute("x2", X(current));
+
+  const peak = Math.max(0, ...steps.map((s) => s.context || 0));
+  $("contextLabel").textContent = !peak ? "Context size: not recorded for this session"
+    : `Context size: ${step.context ? step.context.toLocaleString("en-US") + " tokens" : "unknown"} at this step, ${peak.toLocaleString("en-US")} at the peak`;
+
+  const facts = [`Step ${current + 1} of ${steps.length}`, new Date(step.start).toLocaleTimeString("en-US")];
+  if (step.end) facts.push(`${((new Date(step.end) - new Date(step.start)) / 1000).toFixed(1)} s`);
+  if (step.size !== undefined) facts.push(`${step.size.toLocaleString("en-US")} characters came back`);
+  if (step.agent) facts.push(`subagent ${step.agent}`);
+
+  const parts = [text("p", label(step) + (step.failed ? " (failed)" : ""), "title"), text("p", facts.join(", "), "facts")];
+  if (step.did) parts.push(text("h2", step.kind === "prompt" ? "The request" : "What it did"), text("pre", step.did));
+  if (step.kind === "tool" && !step.end) {
+    parts.push(text("p", "No result was recorded. The call was denied, interrupted, or still running."));
+  } else if (step.kind !== "prompt") {
+    parts.push(text("h2", step.kind === "stop" ? "What it told you" : "What it saw"),
+               text("pre", step.saw || "(nothing recorded)"));
+  }
+  $("step").replaceChildren(...parts);
+
+  const files = new Map();
+  steps.forEach((s, n) => s.files.forEach((file) => {
+    if (!files.has(file)) files.set(file, { first: n, count: 0 });
+    files.get(file).count += 1;
+  }));
+  $("files").replaceChildren(...[...files].map(([file, seen]) =>
+    text("li", `${file} (${seen.count})`, step.files.includes(file) ? "now" : seen.first <= current ? "past" : "")));
+  if (!files.size) $("files").append(text("li", "None named by a tool"));
+}
+
+async function open(file) {
+  if (file) load(await file.text(), file.name);
+}
+$("scrub").addEventListener("input", (event) => show(Number(event.target.value)));
+$("file").addEventListener("change", (event) => { open(event.target.files[0]); event.target.value = ""; });
+addEventListener("dragover", (event) => event.preventDefault());
+addEventListener("drop", (event) => { event.preventDefault(); open(event.dataTransfer.files[0]); });
+addEventListener("keydown", (event) => {
+  if (!steps.length || event.target === $("scrub")) return;
+  if (event.key === "ArrowRight") show(current + 1);
+  if (event.key === "ArrowLeft") show(current - 1);
+});
+</script>
+</body>
+</html>

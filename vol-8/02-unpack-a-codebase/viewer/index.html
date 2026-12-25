@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unpack a codebase</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; background: #f3efe6; color: #22303a;
+         font: 15px/1.5 ui-sans-serif, system-ui, sans-serif; }
+  canvas { display: block; touch-action: none; }
+  #bar { position: fixed; top: 16px; left: 16px; right: 16px; display: flex; gap: 10px;
+         flex-wrap: wrap; align-items: center; pointer-events: none; }
+  #bar > * { pointer-events: auto; }
+  input[type=search] { width: 260px; max-width: 60vw; }
+  input[type=search], button, label.file { font: inherit; padding: 8px 12px; color: inherit;
+         border: 1px solid #22303a; border-radius: 4px; background: #fffdf8; }
+  button, label.file { cursor: pointer; }
+  label.file input { position: absolute; opacity: 0; width: 1px; }
+  :focus-visible, label.file:focus-within { outline: 3px solid #c8553d; outline-offset: 2px; }
+  #side { position: fixed; left: 16px; bottom: 16px; width: 340px; max-width: calc(100vw - 32px);
+          max-height: 55vh; overflow: auto; padding: 16px; background: #fffdf8;
+          border: 1px solid #22303a; border-radius: 4px; }
+  #side h1 { font-size: 16px; margin: 0 0 6px; overflow-wrap: anywhere; }
+  #side p { margin: 0 0 10px; }
+  #side ul { list-style: none; margin: 0 0 10px; padding: 0; }
+  #side li button { border: 0; padding: 2px 0; background: none; text-align: left;
+          text-decoration: underline; overflow-wrap: anywhere; }
+  .small { font-size: 13px; color: #55636d; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <input id="search" type="search" placeholder="Search files and notes" aria-label="Search files and notes">
+  <label class="file">Open map.json<input id="file" type="file" accept=".json,application/json"></label>
+  <button id="home" type="button">See everything</button>
+  <span id="count" class="small" role="status"></span>
+</div>
+<div id="side" aria-live="polite">
+  <h1>Open a map.json</h1>
+  <p>Run unpack.py on a repo, then open the file it writes. There is a sample in sample-data.</p>
+</div>
+
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+const $ = (id) => document.getElementById(id);
+const COLORS = [0x3d6b7d, 0xc8553d, 0x6b8f5e, 0xb98a2f, 0x7a5c86, 0x4c5b8a, 0x9a5b4f, 0x4f8a83];
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf3efe6);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 4000);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8ad98, 2.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(40, 80, 60);
+scene.add(sun);
+
+let world = new THREE.Group();
+scene.add(world);
+let map = null;
+let rooms = new Map();      // file name => { node, mesh, size, height }
+let doors = [];             // { edge, line }
+let note = null;
+let selected = null;
+let homeDistance = 60;
+
+// The camera circles a target. Drag to turn, right drag or shift drag to slide, scroll to zoom.
+const view = { x: 0, y: 0, z: 0, angle: 0.5, tilt: 0.9, distance: 60 };
+let goal = { ...view };
+
+function placeCamera() {
+  for (const key in view) view[key] += (goal[key] - view[key]) * 0.14;
+  const flat = Math.cos(view.tilt) * view.distance;
+  camera.position.set(view.x + Math.sin(view.angle) * flat,
+                      view.y + Math.sin(view.tilt) * view.distance,
+                      view.z + Math.cos(view.angle) * flat);
+  camera.lookAt(view.x, view.y, view.z);
+}
+
+// ===== layout =====
+
+// Rooms push each other apart and doors pull them together, until the floor plan settles.
+function layout(nodes, edges) {
+  const spots = nodes.map((node, i) => {
+    const turn = i * 2.39996, far = 4 * Math.sqrt(i + 1);   // sunflower spiral, no randomness
+    return { x: Math.cos(turn) * far, z: Math.sin(turn) * far, size: roomSize(node) };
+  });
+  const index = new Map(nodes.map((node, i) => [node.id, i]));
+  const steps = nodes.length > 500 ? 60 : 240;
+  for (let step = 0; step < steps; step += 1) {
+    const heat = 1 - step / steps;
+    const push = spots.map(() => ({ x: 0, z: 0 }));
+    for (let a = 0; a < spots.length; a += 1) {
+      for (let b = a + 1; b < spots.length; b += 1) {
+        const dx = spots[a].x - spots[b].x, dz = spots[a].z - spots[b].z;
+        const gap = Math.max(0.5, Math.hypot(dx, dz));
+        const want = (spots[a].size + spots[b].size) / 2 + 4;
+        const force = (want * want) / (gap * gap) + (gap < want ? (want - gap) * 0.5 : 0);
+        push[a].x += dx / gap * force; push[a].z += dz / gap * force;
+        push[b].x -= dx / gap * force; push[b].z -= dz / gap * force;
+      }
+      push[a].x -= spots[a].x * 0.03; push[a].z -= spots[a].z * 0.03;
+    }
+    for (const edge of edges) {
+      const a = index.get(edge.from), b = index.get(edge.to);
+      if (a === undefined || b === undefined) continue;
+      const dx = spots[b].x - spots[a].x, dz = spots[b].z - spots[a].z;
+      push[a].x += dx * 0.05; push[a].z += dz * 0.05;
+      push[b].x -= dx * 0.05; push[b].z -= dz * 0.05;
+    }
+    spots.forEach((spot, i) => {
+      const length = Math.hypot(push[i].x, push[i].z) || 1;
+      const move = Math.min(length, 3 * heat + 0.05);
+      spot.x += push[i].x / length * move;
+      spot.z += push[i].z / length * move;
+    });
+  }
+  return spots;
+}
+
+// Floor area grows with lines of code, so a file four times as long looks four times as big.
+function roomSize(node) { return Math.max(1.6, Math.min(16, Math.sqrt(node.loc) * 0.42)); }
+
+// ===== drawing =====
+
+function textPlane(lines, width, options = {}) {
+  const canvas = document.createElement("canvas");
+  const scale = 512 / width;
+  const size = options.size || 30;
+  const context = canvas.getContext("2d");
+  const font = `${options.bold ? "600 " : ""}${size}px ui-sans-serif, system-ui, sans-serif`;
+  context.font = font;
+  const wrapped = [];
+  for (const line of lines) {
+    let row = "";
+    for (const word of line.split(" ")) {
+      const longer = row ? `${row} ${word}` : word;
+      if (row && context.measureText(longer).width > 464) { wrapped.push(row); row = word; }
+      else row = longer;
+    }
+    wrapped.push(row);
+  }
+  canvas.width = 512;
+  canvas.height = wrapped.length * size * 1.35 + 40;
+  context.fillStyle = "#fffdf8";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.font = font;
+  context.fillStyle = "#22303a";
+  context.textBaseline = "top";
+  wrapped.forEach((row, i) => context.fillText(row, 24, 20 + i * size * 1.35, 464));
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(width, canvas.height / scale),
+    new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
+}
+
+function dispose(thing) {
+  thing.traverse((part) => {
+    part.geometry?.dispose();
+    part.material?.map?.dispose();
+    part.material?.dispose();
+  });
+}
+
+function build(data) {
+  if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) throw new Error("no nodes and edges in it");
+  map = data;
+  scene.remove(world);
+  dispose(world);
+  world = new THREE.Group();
+  scene.add(world);
+  rooms = new Map(); doors = []; note = null; selected = null;
+  $("search").value = "";
+
+  const folders = [...new Set(data.nodes.map((n) => n.folder))].sort();
+  const spots = layout(data.nodes, data.edges);
+  let reach = 10;
+  data.nodes.forEach((node, i) => {
+    const size = roomSize(node), height = 1.6 + size * 0.35;
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(size, height, size),
+      new THREE.MeshLambertMaterial({ color: COLORS[folders.indexOf(node.folder) % COLORS.length],
+                                      transparent: true, opacity: 0.86 }));
+    mesh.position.set(spots[i].x, height / 2, spots[i].z);
+    mesh.userData.id = node.id;
+    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),
+                                    new THREE.LineBasicMaterial({ color: 0x22303a })));
+    world.add(mesh);
+    rooms.set(node.id, { node, mesh, size, height });
+    reach = Math.max(reach, Math.hypot(spots[i].x, spots[i].z) + size);
+  });
+
+  for (const edge of data.edges) {
+    const a = rooms.get(edge.from), b = rooms.get(edge.to);
+    if (!a || !b) continue;
+    const points = [a, b].map((r) => new THREE.Vector3(r.mesh.position.x, 0.15, r.mesh.position.z));
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),
+      new THREE.LineBasicMaterial({ color: 0x22303a, transparent: true, opacity: 0.35 }));
+    world.add(line);
+    doors.push({ edge, line });
+  }
+
+  homeDistance = reach * 2.4;
+  goHome();
+  showIntro();
+  paint();
+}
+
+function paint() {
+  const query = $("search").value.trim().toLowerCase();
+  const near = new Set([selected]);
+  for (const { edge } of doors) {
+    if (edge.from === selected) near.add(edge.to);
+    if (edge.to === selected) near.add(edge.from);
+  }
+  let hits = 0;
+  for (const [id, room] of rooms) {
+    const match = !query || `${id} ${room.node.explanation}`.toLowerCase().includes(query);
+    if (match) hits += 1;
+    const lit = query ? match : !selected || near.has(id);
+    room.mesh.material.opacity = lit ? 0.9 : 0.14;
+  }
+  for (const { edge, line } of doors) {
+    const mine = edge.from === selected || edge.to === selected;
+    line.material.color.set(mine ? 0xc8553d : 0x22303a);
+    line.material.opacity = mine ? 1 : selected || query ? 0.08 : 0.35;
+  }
+  $("count").textContent = map ? (query ? `${hits} of ${rooms.size} rooms` : `${rooms.size} rooms, ${doors.length} doors`) : "";
+}
+
+// ===== selecting a room =====
+
+function select(id) {
+  const room = rooms.get(id);
+  if (!room) return;
+  selected = id;
+  if (note) { note.parent.remove(note); dispose(note); }
+  const width = Math.max(5, room.size);
+  note = textPlane([id, "", room.node.explanation || "No note yet. Run unpack.py with a model."], width);
+  const noteHeight = note.geometry.parameters.height;
+  // The note hangs on the front wall, starting at the floor so it is never cut off.
+  note.position.set(0, noteHeight / 2 - room.height / 2 + 0.2, room.size / 2 + 0.06);
+  // Drawn last and on top, so a room standing in front never hides the text.
+  Object.assign(note.material, { transparent: true, depthTest: false });
+  note.renderOrder = 10;
+  room.mesh.add(note);
+  goal = { x: room.mesh.position.x, y: noteHeight / 2, z: room.mesh.position.z + room.size / 2,
+           angle: 0, tilt: 0.18, distance: Math.max(width, noteHeight) * 1.9 + 3 };
+  view.angle = Math.atan2(Math.sin(view.angle), Math.cos(view.angle));   // turn the short way
+  showRoom(room.node);
+  paint();
+}
+
+function goHome() {
+  if (note) { note.parent.remove(note); dispose(note); note = null; }
+  selected = null;
+  goal = { x: 0, y: 0, z: 0, angle: 0.5, tilt: 0.9, distance: homeDistance };
+}
+
+function element(tag, text, className) {
+  const item = document.createElement(tag);
+  if (text) item.textContent = text;
+  if (className) item.className = className;
+  return item;
+}
+
+function fileList(title, ids) {
+  if (!ids.length) return [];
+  const list = element("ul");
+  for (const id of ids) {
+    const row = element("li"), button = element("button", id);
+    button.type = "button";
+    button.onclick = () => select(id);
+    row.append(button);
+    list.append(row);
+  }
+  return [element("p", title, "small"), list];
+}
+
+function showIntro() {
+  $("side").replaceChildren(
+    element("h1", map.repo || "This repo"),
+    element("p", "Each room is a file, sized by its lines of code. Lines on the floor are imports. Click a room to read its note."),
+    ...fileList("Open these first", (map.start_here || []).filter((id) => rooms.has(id))));
+}
+
+function showRoom(node) {
+  $("side").replaceChildren(
+    element("h1", node.id),
+    element("p", node.explanation || "No note yet."),
+    element("p", `${node.loc} lines of code. Outside packages: ${node.external.join(", ") || "none"}.`, "small"),
+    ...fileList("Imports", map.edges.filter((e) => e.from === node.id).map((e) => e.to)),
+    ...fileList("Imported by", map.edges.filter((e) => e.to === node.id).map((e) => e.from)));
+}
+
+// ===== mouse, keyboard, files =====
+
+const pointer = { down: false, moved: 0, x: 0, y: 0, slide: false };
+const surface = renderer.domElement;
+
+surface.addEventListener("pointerdown", (event) => {
+  Object.assign(pointer, { down: true, moved: 0, x: event.clientX, y: event.clientY,
+                           slide: event.button === 2 || event.shiftKey });
+  surface.setPointerCapture(event.pointerId);
+});
+surface.addEventListener("pointermove", (event) => {
+  if (!pointer.down) return;
+  const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y;
+  pointer.x = event.clientX; pointer.y = event.clientY;
+  pointer.moved += Math.abs(dx) + Math.abs(dy);
+  if (pointer.slide) {
+    const step = goal.distance * 0.0012;
+    goal.x -= (Math.cos(goal.angle) * dx + Math.sin(goal.angle) * dy) * step;
+    goal.z -= (Math.cos(goal.angle) * dy - Math.sin(goal.angle) * dx) * step;
+  } else {
+    goal.angle -= dx * 0.006;
+    goal.tilt = Math.max(0.08, Math.min(1.5, goal.tilt + dy * 0.006));
+  }
+});
+surface.addEventListener("pointerup", (event) => {
+  pointer.down = false;
+  if (pointer.moved > 6 || !map) return;
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(event.clientX / innerWidth * 2 - 1,
+                                      1 - event.clientY / innerHeight * 2), camera);
+  const hit = ray.intersectObjects([...rooms.values()].map((r) => r.mesh), false)[0];
+  if (hit) select(hit.object.userData.id);
+});
+surface.addEventListener("pointercancel", () => { pointer.down = false; });
+surface.addEventListener("contextmenu", (event) => event.preventDefault());
+surface.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  goal.distance = Math.max(4, Math.min(homeDistance * 3, goal.distance * Math.exp(event.deltaY * 0.001)));
+}, { passive: false });
+
+$("search").addEventListener("input", paint);
+$("search").addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  const query = event.target.value.trim().toLowerCase();
+  if (!query) return;
+  const ids = [...rooms.keys()];
+  const hit = ids.find((id) => id.toLowerCase().includes(query))
+    || ids.find((id) => rooms.get(id).node.explanation.toLowerCase().includes(query));
+  if (hit) select(hit);
+});
+$("home").addEventListener("click", () => {
+  if (!map) return;
+  $("search").value = "";
+  goHome(); showIntro(); paint();
+});
+$("file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try { build(JSON.parse(await file.text())); }
+  catch (error) { $("count").textContent = `Could not read ${file.name}: ${error.message}`; }
+  event.target.value = "";
+});
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+resize();
+renderer.setAnimationLoop(() => { placeCamera(); renderer.render(scene, camera); });
+
+// Served from a local web server, the sample loads by itself. Opened as a file, use the button.
+if (location.protocol.startsWith("http")) {
+  fetch("../sample-data/map.json").then((r) => r.ok ? r.json() : null)
+    .then((data) => { if (data && !map) build(data); }).catch(() => {});
+}
+</script>
+</body>
+</html>

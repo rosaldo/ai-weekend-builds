@@ -1,0 +1,4 @@
+icalendar>=5.0
+recurring-ical-events>=2.1
+Pillow>=10.0
+pillow-heif>=0.16

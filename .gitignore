@@ -40,3 +40,25 @@ vol-4/05-freedom-calculator/changed-config.json
 
 # vol-7/01-focus-dock: the queue, run logs and any kept screenshots
 vol-7/01-focus-dock/output/
+
+# vol-8: recordings of your sessions, maps of your repos, your notes, your year, your photos
+vol-8/01-flight-recorder/recorder/sessions/
+vol-8/02-unpack-a-codebase/*.json
+vol-8/03-your-own-mentor/recordings/*
+vol-8/03-your-own-mentor/transcripts/*
+vol-8/03-your-own-mentor/drafts/*
+vol-8/03-your-own-mentor/people/*
+vol-8/03-your-own-mentor/lessons/*
+!vol-8/03-your-own-mentor/**/.gitkeep
+!vol-8/03-your-own-mentor/people/_template.md
+!vol-8/03-your-own-mentor/lessons/_template.md
+vol-8/03-your-own-mentor/index.json
+vol-8/03-your-own-mentor/sample-data/index.json
+vol-8/03-your-own-mentor/sample-data/drafts/
+vol-8/03-your-own-mentor/sample-data/transcripts/.done
+vol-8/04-your-year-as-a-city/*.json
+vol-8/04-your-year-as-a-city/*.ics
+vol-8/05-train-an-image-model/data/
+vol-8/05-train-an-image-model/samples/
+vol-8/05-train-an-image-model/checkpoints/
+vol-8/05-train-an-image-model/*.png

@@ -1,0 +1,12 @@
+[00:00] Okay, so I want to talk about the bakery app project, because I keep repeating the same mistake.
+[00:08] We were four weeks in and I had promised the client a date before asking anyone on the team.
+[00:16] Ilse Varga was doing the database work, and she is the best person I know at spotting what will be slow before it is slow.
+[00:26] She told me on the Monday that the import would take two weeks, and I had already promised Friday.
+[00:35] So I had to call the client back, and that call was much worse than it would have been to say I do not know yet.
+[00:44] What I learned is that I should never give a date in the same meeting where I hear the request.
+[00:52] The last thing Ilse and I did together was move the whole order history over, on a Sunday, and it worked the first time.
+[01:03] The other thing is about feedback. Tomas Reyl ran design there, and he is great at explaining a decision to people who were not in the room.
+[01:14] I sat on a problem with his checkout screen for ten days because I did not want to upset him.
+[01:22] When I finally said it, he fixed it in an hour, and asked me why I had waited.
+[01:30] So now I say it the same day, with one example, and I ask what I am missing.
+[01:38] Tomas and I last worked together on the talk for the spring meetup.

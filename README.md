@@ -2,11 +2,25 @@
 
 AI projects you can build in a weekend. Each one has a full README, starter code, and the exact prompts I'd use.
 
-The model varies by volume. Vol 4 is built with Codex and uses an OpenAI API key where a project needs one. Earlier volumes use an Anthropic key. Vol 6's and vol 7's built projects need no key at all. Each volume's guide states what it needs.
+The model varies by volume. Vol 4 is built with Codex and uses an OpenAI API key where a project needs one. Earlier volumes use an Anthropic key. Vol 6's and vol 7's built projects need no key at all, and neither does vol 8 with its default local setup. Each volume's guide states what it needs.
 
 Sorted by difficulty. Pick one. Build it. Ship it.
 
-## Latest: Vol 7: 5 Builds That Run on Your Own Life (December 2026)
+## Latest: Vol 8: 5 Builds That Take AI Apart (December 2026)
+
+5 projects that open something up so you can see inside: an agent's run, a codebase, your own experience, your year, and an image model. All five come with starter code that has not been run yet, a spec, prompts and sample data, plus a [build guide](./vol-8/BUILD-GUIDE.md) for finishing them with an AI assistant.
+
+| # | Project | Status | Difficulty | Time | What you get |
+|-|-|-|-|-|-|
+| 01 | [Flight Recorder](./vol-8/01-flight-recorder) | Starter code | Medium | 4-6h | A black box for your agent: every step on a timeline you can scrub, so you can see where a run went wrong |
+| 02 | [Unpack a Codebase](./vol-8/02-unpack-a-codebase) | Starter code | Medium | 4-6h | Any repo as a building: files are rooms, imports are doors, and a note on each wall says what the room is for |
+| 03 | [Your Own Mentor](./vol-8/03-your-own-mentor) | Starter code | Medium | 5-8h | Your own lessons and people, answering your questions on your own laptop, with the file each answer came from |
+| 04 | [Your Year as a City](./vol-8/04-your-year-as-a-city) | Starter code | Medium | 5-8h | Your calendar, photos and notes as twelve districts you can walk through |
+| 05 | [Train an Image Model](./vol-8/05-train-an-image-model) | Starter code | Advanced | Full day | A small diffusion model trained from scratch on your own photos, from static to pictures |
+
+[See the full vol 8 guide →](./vol-8)
+
+## Vol 7: 5 Builds That Run on Your Own Life (December 2026)
 
 5 projects that start from something you already have: a local model that holds notifications that do not fit what is on your screen, a model that draws its explanations step by step, your reading as a map, your fridge as tonight's dinner, and a year of your timestamps as a spectrum. Project 01 is built and measured. The other four are plans with a spec, prompts and sample data, plus a [build guide](./vol-7/BUILD-GUIDE.md) for building them with an AI assistant.
 
