@@ -43,7 +43,8 @@ lessons: things I learned that I would want to be reminded of. For each one:
   story: what happened, two or three sentences, only facts from the transcript
   next_time: one concrete action
   people: names of the people involved
-people: everyone I mention by name that I worked with. For each one:
+people: everyone I mention by name that I worked with. A role such as "the client"
+is not a name, so leave it out. For each one:
   name, where (where we worked together), good_at, reach (how to contact them),
   last (the last thing we did together)
 
@@ -89,19 +90,21 @@ def save_lesson(folder, item, source):
     print(f"  lesson  {path.name}")
 
 
-def save_person(folder, item, source):
+def save_person(folder, item, source, text):
     name = one_line(item["name"])
-    if not name:
+    # The name has to be in the transcript with its capital letter. That drops
+    # invented people, and roles such as "the client".
+    if not name or name[0].islower() or not re.search(rf"\b{re.escape(name.split()[0])}\b", text):
         return
     path = folder / f"{slug(name)}.md"
     last = one_line(item["last"])
     if path.exists():
         note = f"- {last} (from {source})\n"
-        text = path.read_text(encoding="utf-8")
-        if last and note not in text:
-            if "## Notes" not in text:
-                text = text.rstrip() + "\n\n## Notes\n"
-            path.write_text(text.rstrip() + "\n" + note, encoding="utf-8")
+        old = path.read_text(encoding="utf-8")
+        if last and note not in old:
+            if "## Notes" not in old:
+                old = old.rstrip() + "\n\n## Notes\n"
+            path.write_text(old.rstrip() + "\n" + note, encoding="utf-8")
             print(f"  person  {path.name}, one more note")
         return
     path.write_text(
@@ -139,7 +142,7 @@ def main():
             for item in found["lessons"]:
                 save_lesson(args.root / "lessons", item, source)
             for item in found["people"]:
-                save_person(args.root / "people", item, source)
+                save_person(args.root / "people", item, source, text)
         with done_file.open("a", encoding="utf-8") as handle:
             handle.write(path.name + "\n")
     print("read the new files before you trust them, a small model gets some of this wrong")

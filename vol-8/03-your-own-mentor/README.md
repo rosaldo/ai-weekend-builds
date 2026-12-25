@@ -1,9 +1,8 @@
 # 03: Your Own Mentor
 
-**Status: starter code, not run yet.** The scripts, the templates and an
-invented set of notes are in this folder. I wrote them and read them through,
-and I have not run them, so nothing on this page is a measurement. The checks in
-[SPEC.md](SPEC.md) are how you find out whether they hold on your machine.
+**Status: starter code, smoke tested.** Every check in [SPEC.md](SPEC.md) passed
+on my laptop, with `gemma3:4b`, the invented notes and a 40-second recording read
+by a computer voice. It has not been tested on a real person's notes or voice.
 
 The best advice for your next hard week is often something you already learned
 and forgot, or someone you already know and have not called. You talk about your
@@ -213,6 +212,11 @@ given, it warns you.
 
 ## Common pitfalls
 
+- **It says your notes do not cover something they do.** Before answering, it asks
+  the model whether the notes are about your question, because without that step
+  it stretched a lesson about deadlines into advice on hiring. The check got 10 of
+  10 test questions right, and it will still be wrong sometimes. Ask again with
+  the word you used in the note.
 - **It invents a memory.** Read the files it lists under the answer. If the claim
   is in none of them, lower the temperature or try a larger model.
 - **Names come out misspelled.** The speech model has never met your colleagues.

@@ -15,10 +15,10 @@ assistant using the [build guide](BUILD-GUIDE.md).
 | 04 | [Your Year as a City](04-your-year-as-a-city) | Starter code | Medium | 5-8h | Your calendar, photos and notes as twelve districts you can walk through |
 | 05 | [Train an Image Model](05-train-an-image-model) | Starter code | Advanced | Full day | A small diffusion model trained from scratch on your own photos, from static to pictures |
 
-**Starter code** means the code is in the folder and complete enough to run, and
-that I have not run it yet. The numbers in these READMEs are estimates or were
-worked out by hand, and each one says which. The acceptance checks in every
-`SPEC.md` are how you find out what holds on your machine.
+**Starter code** means the code is in the folder and smoke tested: I ran the
+checks in every `SPEC.md` on the sample data, with a shorter training run for #5,
+and fixed what failed. None of it has been through a full day of real use, and
+each README says what was tested and what was not.
 
 **The keyword for this volume is BUILD.** Comment BUILD on the post and I'll send
 you the link to this page.

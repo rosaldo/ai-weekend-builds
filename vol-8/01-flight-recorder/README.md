@@ -1,9 +1,9 @@
 # 01: Flight Recorder
 
-**Status: starter code, not run yet.** The recorder, the viewer and an invented
-recording are in this folder. I wrote them and read them through, and I have
-not run them, so nothing on this page is a measurement. The checks in
-[SPEC.md](SPEC.md) are how you find out whether they hold on your machine.
+**Status: starter code, smoke tested.** Every check in [SPEC.md](SPEC.md) passed
+on my laptop: the invented recording in the viewer, and one short Claude Code
+session with a command that fails on purpose. It has not recorded a full day of
+real work yet.
 
 A black box for an agent. When a plane goes down, nobody asks the pilot to
 remember, they open the recorder. When an agent run goes wrong, most people

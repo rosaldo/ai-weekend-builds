@@ -8,7 +8,7 @@ Sorted by difficulty. Pick one. Build it. Ship it.
 
 ## Latest: Vol 8: 5 Builds That Take AI Apart (December 2026)
 
-5 projects that open something up so you can see inside: an agent's run, a codebase, your own experience, your year, and an image model. All five come with starter code that has not been run yet, a spec, prompts and sample data, plus a [build guide](./vol-8/BUILD-GUIDE.md) for finishing them with an AI assistant.
+5 projects that open something up so you can see inside: an agent's run, a codebase, your own experience, your year, and an image model. All five come with starter code that is smoke tested on sample data, a spec, prompts and sample data, plus a [build guide](./vol-8/BUILD-GUIDE.md) for finishing them with an AI assistant.
 
 | # | Project | Status | Difficulty | Time | What you get |
 |-|-|-|-|-|-|

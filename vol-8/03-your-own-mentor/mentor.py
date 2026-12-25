@@ -23,8 +23,35 @@ MAX_CHARS = 2500    # how much of each file
 SYSTEM = """You are my mentor. You know my work only through my own notes, which come with each question.
 Answer from those notes. After every claim, cite the file it came from in square brackets, like [lessons/example.md].
 If a person in the notes could help, name them and say why.
-If the notes do not answer the question, say so plainly and ask me one question back. Never invent a memory.
+Never invent a memory, and never stretch a note to fit a question it is not about.
 Be direct and short, the way a friend who has watched me work would be."""
+
+# A small model would rather stretch a note than admit it has nothing, so this is
+# asked on its own, before the answer, and the code acts on it.
+CHECK = """You decide whether my notes are about my question. Be strict.
+A general lesson about work does not cover a question on a different subject.
+
+Examples, with notes about a late kitchen delivery and a colleague, Bo, who is good at plumbing:
+question: "the supplier is late again, what now?" question_topic: "late deliveries" covered: true
+question: "who can fix a leaking pipe?" question_topic: "plumbing" covered: true
+question: "how do I give a good speech?" question_topic: "public speaking" covered: false
+question: "what did I learn about taxes?" question_topic: "taxes" covered: false
+
+quote: the one sentence in my notes closest to the question, copied exactly.
+question_topic: the subject of the question, in one to three words.
+covered: true only if the quote is about question_topic itself.
+
+My notes:
+{notes}
+
+question: "{question}\""""
+
+CHECK_SHAPE = {
+    "type": "object",
+    "required": ["quote", "question_topic", "covered"],
+    "properties": {"quote": {"type": "string"}, "question_topic": {"type": "string"},
+                   "covered": {"type": "boolean"}},
+}
 
 DRAFT = """Write a short message from me to {name}, asking for help with this: {question}
 
@@ -81,6 +108,16 @@ def retrieve(question, index):
 
 # ===== people =====
 
+def is_covered(question, pieces, model):
+    """Whether the notes are about the question at all."""
+    try:
+        reply = json.loads(chat([{"role": "user", "content": CHECK.format(
+            notes=pieces, question=question)}], model, CHECK_SHAPE))
+        return reply["covered"]
+    except (ValueError, KeyError):
+        return True         # a broken check should not block an answer
+
+
 def person_name(text):
     first = text.lstrip().splitlines()[0] if text.strip() else ""
     return first.lstrip("# ").strip()
@@ -101,8 +138,11 @@ def people_in(answer, notes):
 
 
 def save_draft(root, file, person, question, notes, model):
+    # You need their address and the message does not, so that line stays out of the prompt.
+    about = "\n".join(line for line in notes[file].splitlines()
+                      if not line.startswith("- How to reach them:"))
     message = chat([{"role": "user", "content": DRAFT.format(
-        name=person, question=question, person=notes[file])}], model)
+        name=person, question=question, person=about)}], model)
     folder = root / "drafts"
     folder.mkdir(exist_ok=True)
     stem = f"{date.today().isoformat()}-{Path(file).stem}"
@@ -138,10 +178,19 @@ def main():
         if not question:
             break
 
-        # A follow-up such as "why?" says little alone, so search with the last question too.
-        previous = history[-2]["content"] if history else ""
-        names = retrieve(f"{previous}\n{question}".strip(), index)
+        # A follow-up such as "why?" says little alone, so it is read with the last question.
+        # Anything longer stands alone, or the old topic would leak into the new one.
+        full = question
+        if history and len(question.split()) < 5:
+            full = f"{history[-2]['content']} {question}"
+        names = retrieve(full, index)
         pieces = "\n\n".join(f"[{name}]\n{notes[name]}" for name in names)
+        covered = is_covered(full, pieces, args.model)
+        if not covered:
+            print("\nmentor: I do not know, because your notes do not cover this. "
+                  "What happened the last time it came up?")
+            print("\nread for this answer: " + ", ".join(names))
+            continue
         answer = chat([{"role": "system", "content": SYSTEM}, *history[-6:],
                        {"role": "user", "content": f"My notes:\n\n{pieces}\n\nMy question: {question}"}],
                       args.model)

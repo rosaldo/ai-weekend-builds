@@ -1,7 +1,7 @@
 # Build guide: how to build any of these with an AI assistant
 
-All five projects in this volume come with starter code that has not been run yet,
-a spec, the prompts, and sample data. This page is how I would turn any of those
+All five projects in this volume come with starter code, smoke tested on sample
+data, a spec, the prompts, and sample data. This page is how I would turn any of those
 starters into a working project with Claude Code, Codex, or whatever you build in,
 without ending up with three thousand lines you do not understand.
 

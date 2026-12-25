@@ -1,9 +1,9 @@
 # 05: Train an Image Model
 
-**Status: starter code, not run yet.** The four scripts are in this folder. I
-wrote them and read them through, and I have not run them, so the times below
-are estimates and marked as such. The training script prints your real speed
-within the first 500 steps, so trust that number over mine.
+**Status: starter code, smoke tested.** The checks in [SPEC.md](SPEC.md) passed on
+my laptop with the 300 invented shapes, in a shorter version: 1,500 steps with
+the half-width network, `-w 32`. Nobody has trained it for a day on real photos
+yet, so everything below about long runs is an estimate and marked as such.
 
 You train a small image model from nothing, on your own photos, on your own
 laptop. In the beginning it produces static. Some hours later there are blurry
@@ -82,15 +82,17 @@ photos**. Keep that in mind when there are people in them.
 
 ## Honest numbers
 
-These are estimates. Nobody measured them on your laptop, or on mine.
+I measured the two speeds on a MacBook Pro with an M2 Pro and 16 GB of memory, in
+runs of a few minutes. The rest are estimates.
 
 | What | Expect |
 |-|-|
 | Photos to see anything | 300 to 500 of one subject |
 | Photos for some variety | 2,000 and up |
-| Size of the network | about 11 million parameters, printed when it starts |
-| Speed on Apple Silicon | 1 to 5 steps a second, depending on the chip |
-| Steps in 8 hours at 2 a second | 57,600 |
+| Size of the network | 11.4 million parameters, or 2.8 million with `-w 32` |
+| Speed, full network | 3.1 to 3.3 steps a second, measured while other programs used the GPU |
+| Speed, half width with `-w 32` | 9.5 to 9.8 steps a second, measured |
+| Steps in 8 hours at 3 a second | 86,400, if the laptop does not slow down from the heat |
 | Speed on a CPU | roughly ten times slower, so use `-w 32` and be patient |
 
 And what those steps look like at 64 by 64, on one subject:
@@ -153,7 +155,9 @@ python3 dataset.py -s 300
 python3 train.py -n 2000
 ```
 
-Circles and squares on plain backgrounds. If the grids do not move away from
+Circles and squares on plain backgrounds. In my short run the grid was static at
+step 300 and had colored blobs and squares by step 1,500, and the loss on the held
+back shapes fell from 0.044 to 0.011. If the grids do not move away from
 static here, something is broken, and you found out before lunch. The first line
 names your device, so check that it says `mps` on a Mac.
 
@@ -254,6 +258,11 @@ every save, so copy it when you see a grid you like.
 
 ## Common pitfalls
 
+- **macOS stops the GPU.** It happened to me at around step 400, while a local model
+  was running next to it. The script exits and tells you to carry on with `-r`,
+  and you lose the steps since the last checkpoint. For a run you do not watch,
+  let the shell restart it: `until python3 train.py -r; do sleep 5; done`. That
+  needs one checkpoint to exist.
 - **It runs out of memory.** Lower the batch with `-b 16`, then the width with
   `-w 32`. A new width needs a new run, because the old checkpoint does not fit.
 - **The loss looks stuck.** It drops fast and then barely moves, while the

@@ -124,6 +124,13 @@ def main():
     except KeyboardInterrupt:
         save()
         print(f"\nstopped at step {step}, saved. Carry on with: python3 train.py -r")
+    except RuntimeError as error:
+        # macOS stops long GPU work when other apps need the screen. The weights in
+        # memory may be damaged by then, so nothing is saved and the last checkpoint stands.
+        if "command buffer" not in str(error).lower():
+            raise
+        sys.exit(f"\nmacOS stopped the GPU at step {step}: {str(error)[:120]}\n"
+                 "Carry on from the last checkpoint with: python3 train.py -r")
 
 
 if __name__ == "__main__":

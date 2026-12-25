@@ -1,9 +1,9 @@
 # 04: Your Year as a City
 
-**Status: starter code, not run yet.** The import script, the viewer and an
-invented year are in this folder. I wrote them and read them through, and I have
-not run them, so nothing on this page is a measurement. The checks in
-[SPEC.md](SPEC.md) are how you find out whether they hold on your data.
+**Status: starter code, smoke tested.** Every check in [SPEC.md](SPEC.md) passed
+on my laptop, with the invented calendar, notes and year, and 10 generated photos
+with a date and a location in them. It has not been tested on a real calendar
+export, which is always messier.
 
 You already have a record of your year, spread over a calendar, a camera roll
 and a notes folder, and nobody reads a calendar export for pleasure. This turns
